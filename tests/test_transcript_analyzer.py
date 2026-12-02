@@ -369,6 +369,71 @@ class TestTranscriptAnalyzer(unittest.TestCase):
             self.assertEqual(loops[0]["tool"], "read_file")
             self.assertEqual(loops[0]["repeats"], 3)
 
+    def test_cache_miss_spikes_and_compaction_recommended(self):
+        normal_records = [
+            {
+                "step_index": 0,
+                "type": "PLANNER_RESPONSE",
+                "usageMetadata": {"promptTokenCount": 10000, "cachedContentTokenCount": 0, "candidatesTokenCount": 100},
+            },
+            {
+                "step_index": 1,
+                "type": "PLANNER_RESPONSE",
+                "usageMetadata": {"promptTokenCount": 12000, "cachedContentTokenCount": 9500, "candidatesTokenCount": 100},
+            },
+        ]
+        normal_path = self._write_jsonl(normal_records)
+        try:
+            normal_report = analyze_transcript(normal_path)
+            self.assertEqual(normal_report["findings"]["cache_miss_spikes"], [])
+            self.assertFalse(normal_report["context_health"]["compaction_recommended"])
+        finally:
+            if normal_path.exists():
+                normal_path.unlink()
+
+        spike_records = [
+            {
+                "step_index": 0,
+                "type": "PLANNER_RESPONSE",
+                "usageMetadata": {"promptTokenCount": 10000, "cachedContentTokenCount": 0, "candidatesTokenCount": 100},
+            },
+            {
+                "step_index": 1,
+                "type": "PLANNER_RESPONSE",
+                "usageMetadata": {"promptTokenCount": 50000, "cachedContentTokenCount": 0, "candidatesTokenCount": 100},
+            },
+            {
+                "step_index": 2,
+                "type": "PLANNER_RESPONSE",
+                "usageMetadata": {"promptTokenCount": 105000, "cachedContentTokenCount": 95000, "candidatesTokenCount": 100},
+            },
+        ]
+        spike_path = self._write_jsonl(spike_records)
+        script = str(REPO_ROOT / "tools" / "transcript_analyzer.py")
+        try:
+            spike_report = analyze_transcript(spike_path)
+            spikes = spike_report["findings"]["cache_miss_spikes"]
+            self.assertEqual(len(spikes), 1)
+            self.assertEqual(spikes[0]["step_index"], 1)
+            self.assertEqual(spikes[0]["prompt_tokens"], 50000)
+            self.assertEqual(spikes[0]["cached_tokens"], 0)
+            self.assertEqual(spikes[0]["uncached_tokens"], 50000)
+            self.assertEqual(spikes[0]["cache_hit_rate_pct"], 0.0)
+            self.assertTrue(spike_report["context_health"]["compaction_recommended"])
+
+            cli_res = subprocess.run(
+                [sys.executable, script, str(spike_path)],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+            )
+            self.assertEqual(cli_res.returncode, 0)
+            self.assertIn("Cache-Miss Spikes        : 1", cli_res.stdout)
+            self.assertIn("Recommendation           : Run /compact or --handoff (active tokens >= 100,000).", cli_res.stdout)
+        finally:
+            if spike_path.exists():
+                spike_path.unlink()
+
 
 if __name__ == "__main__":
     unittest.main()

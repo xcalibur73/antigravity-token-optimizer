@@ -178,6 +178,20 @@ class TestPreToolHook(unittest.TestCase):
         self.assertEqual(_clean_path(r'"C:\temp\new\bar.py"'), r"C:\temp\new\bar.py")
         self.assertEqual(_clean_path(json.dumps("file:///C:/foo/bar.py#L10-L20")), "C:/foo/bar.py")
 
+    def test_allows_powershell_totalcount_and_sed_bounded_reads(self):
+        large_log = self.tmp_path / "large.log"
+        large_log.write_text("\n".join(f"log_{i}" for i in range(250)) + "\n", encoding="utf-8")
+
+        res_totalcount = evaluate_tool_call({
+            "toolCall": {"name": "run_command", "args": {"CommandLine": f"Get-Content {large_log} -TotalCount 25"}}
+        })
+        self.assertEqual(res_totalcount["decision"], "allow")
+
+        res_literal = evaluate_tool_call({
+            "toolCall": {"name": "run_command", "args": {"CommandLine": "Get-Content large.log -TotalCount 25"}}
+        })
+        self.assertEqual(res_literal["decision"], "allow")
+
 
 if __name__ == "__main__":
     unittest.main()

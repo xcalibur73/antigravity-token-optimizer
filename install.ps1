@@ -43,6 +43,7 @@ Google Antigravity relies on Gemini KV cache prefix hashing. Cache lookup matche
 1. Static Prompt Head: System instructions, tool schemas, and core environment guidelines must remain static and leading. Never inject timestamps, random session tokens, process identifiers, or ephemeral UUIDs into system prompts, rule headers, or tool definitions.
 2. Dynamic Metadata at Tail: Dynamic turn variables, timestamps, request identifiers, and transient parameters must be placed strictly at the tail of user messages.
 3. Cache Compaction Discipline: Plan context compaction when conversation context reaches 100,000 tokens or when major operational phases complete. Maintain static prefix anchors across conversation boundaries.
+4. Minimum Prefix Floor: Gemini 3 and Gemini 4 implicit KV caching requires at least 4,096 leading tokens before cache hits trigger, and Gemini 4 caches rolling history when new turns add at least ~2,050 tokens.
 
 ## 2. Subagent Context Shielding
 

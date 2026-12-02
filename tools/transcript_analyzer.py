@@ -385,6 +385,7 @@ def analyze_transcript(jsonl_path: Path, context_limit: int = DEFAULT_CONTEXT_LI
     unbounded_reads = []
     polling_sequences = []
     redundant_tool_loops = []
+    cache_miss_spikes = []
     consumers = []
 
     consecutive_polls = 0
@@ -411,6 +412,21 @@ def analyze_transcript(jsonl_path: Path, context_limit: int = DEFAULT_CONTEXT_LI
             total_cached_tokens += usage["cached_tokens"]
             total_output_tokens += usage["output_tokens"]
             latest_prompt_tokens = usage["prompt_tokens"]
+            if usage_steps > 1:
+                uncached = max(0, usage["prompt_tokens"] - usage["cached_tokens"])
+                turn_hit_pct = (
+                    round((usage["cached_tokens"] / usage["prompt_tokens"]) * 100.0, 2)
+                    if usage["prompt_tokens"] > 0
+                    else 0.0
+                )
+                if uncached >= 4096 and turn_hit_pct < 70.0:
+                    cache_miss_spikes.append({
+                        "step_index": step_id,
+                        "prompt_tokens": usage["prompt_tokens"],
+                        "cached_tokens": usage["cached_tokens"],
+                        "uncached_tokens": uncached,
+                        "cache_hit_rate_pct": turn_hit_pct,
+                    })
 
         # Detect oversized tool/command outputs in content
         line_count = content.count("\n") + (1 if content else 0)
@@ -565,12 +581,14 @@ def analyze_transcript(jsonl_path: Path, context_limit: int = DEFAULT_CONTEXT_LI
             "active_tokens": active_tokens,
             "utilization_pct": context_util_pct,
             "status": _classify_health(context_util_pct),
+            "compaction_recommended": active_tokens >= 100_000,
         },
         "findings": {
             "oversized_outputs_over_30_lines": oversized_outputs,
             "unbounded_view_file_calls": unbounded_reads,
             "busy_wait_polling_sequences": polling_sequences,
             "redundant_tool_loops": redundant_tool_loops,
+            "cache_miss_spikes": cache_miss_spikes,
             "top_consumers": top_consumers,
         },
     }
@@ -779,6 +797,9 @@ def main():
     print(f"Unbounded Reads          : {len(findings['unbounded_view_file_calls'])}")
     print(f"Busy-Wait Poll Loops     : {len(findings['busy_wait_polling_sequences'])}")
     print(f"Redundant Tool Loops     : {len(findings['redundant_tool_loops'])}")
+    print(f"Cache-Miss Spikes        : {len(findings['cache_miss_spikes'])}")
+    if health["compaction_recommended"]:
+        print("Recommendation           : Run /compact or --handoff (active tokens >= 100,000).")
     if findings["top_consumers"]:
         print("-" * 68)
         print("Top Token Consumers:")

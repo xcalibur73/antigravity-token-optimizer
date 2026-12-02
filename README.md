@@ -142,10 +142,11 @@ Windows PowerShell:
 Copy `rules/AGENTS.md` to `AGENTS.md` at your workspace root (frontmatter-free), or add YAML frontmatter (`---\ntrigger: always_on\n---`) when placing modular rules inside `.agents/rules/`.
 
 ### Option 3: Native Antigravity Plugin Installation
+`agy plugin install` takes a local plugin directory (or `plugin@marketplace` from the Agent Marketplace):
 ```bash
-agy plugin install path/to/antigravity-token-optimizer
-# Or install directly from GitHub
-agy plugin install github:xcalibur73/antigravity-token-optimizer
+git clone https://github.com/xcalibur73/antigravity-token-optimizer.git
+agy plugin validate ./antigravity-token-optimizer --strict
+agy plugin install ./antigravity-token-optimizer
 ```
 
 ## CLI Tools (Python Standard Library Only)

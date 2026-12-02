@@ -39,7 +39,7 @@ BINARY_EXTENSIONS = {
 }
 
 LINE_LIMIT_COMMAND_FLAGS = re.compile(
-    r"(?:\||\s>>?\s|\bhead\b|\btail\b|Select-Object|-(?:First|Last|Head|Tail)\b)",
+    r"(?:\||\s>>?\s|\bhead\b|\btail\b|\bsed\s+-n\b|Select-Object|-(?:First|Last|Head|Tail|TotalCount)\b)",
     re.IGNORECASE,
 )
 
@@ -228,7 +228,7 @@ def evaluate_tool_call(payload: dict) -> dict:
                 "reason": (
                     f"[token-optimizer Invariant 4] Blocked unbounded read of '{path_obj.name}' "
                     f"({lines_desc} lines, {file_size:,} bytes; limit {max_lines} lines / {max_bytes:,} bytes). "
-                    f"Use grep_search first and pass StartLine/EndLine <= {max_lines} lines."
+                    f"Use `rg -n` (or `grep_search`) first and pass StartLine/EndLine <= {max_lines} lines."
                 ),
             }
         return {"decision": "allow"}
@@ -268,7 +268,7 @@ def evaluate_tool_call(payload: dict) -> dict:
                 "decision": "deny",
                 "reason": (
                     f"[token-optimizer Invariant 3] Blocked raw terminal dump of '{path_obj.name}' "
-                    f"({lines_desc} lines, {file_size:,} bytes). Use view_file with StartLine/EndLine <= {max_lines}, "
+                    f"({lines_desc} lines, {file_size:,} bytes). Use read_file/view_file with StartLine/EndLine <= {max_lines}, "
                     f"head/tail (5 head + 25 tail), or redirect large command output to scratch/<task>.log."
                 ),
             }
