@@ -60,8 +60,8 @@ Antigravity Token Optimizer enforces strict prefix invariance: system instructio
 
 ## Measuring Real Sessions vs. Analytical Workload Simulation
 
-### Empirical Production Telemetry (Antigravity v2.32)
-Auditing four multi-hundred-step Antigravity v2.32 Desktop sessions (`5,102` total steps, `1,745` LLM usage turns, `231,433,665` measured prompt tokens) quantifies what each optimization layer contributes in live production:
+### Empirical Production Telemetry (Antigravity v2.32 Baseline, Verified Through v2.37.0)
+Auditing four multi-hundred-step Antigravity v2.32 Desktop sessions (`5,102` total steps, `1,745` LLM usage turns, `231,433,665` measured prompt tokens) quantifies what each optimization layer contributes in live production (schema and hook behavior verified on Antigravity Desktop `v2.37.0` and `agy` CLI `v1.4.7`):
 
 | Stage | Active Mechanisms | Cumulative Prompt Volume (4 Sessions) | Effective Input Cost (Gemini 3.8 Flash) | Delta vs. Previous Stage |
 | :--- | :--- | :--- | :--- | :--- |
@@ -74,8 +74,8 @@ What Hooks Do Not Solve (Remaining Bottlenecks):
 2. Quadratic `N^2` prefix compounding on 900+ turn threads: Even at a 94%+ cache hit rate, letting a session grow past 250k context forces every turn to re-read the entire accumulated prefix. Mitigate by running `/compact` or starting a new chat at 80k to 100k tokens (~250 to 300 steps).
 3. Large MCP and internal `GENERIC` tool responses: Structured tool payloads (10k+ tokens per call) bypass shell redirection and `read_file` hooks, so keep MCP queries tightly scoped.
 
-### Antigravity v2.34.0 Compatibility Notes
-1. Verified v2.34.0 transcript compatibility: `tools/transcript_analyzer.py` parses top-level `PLANNER_RESPONSE` telemetry (`input_tokens`, `cache_read_tokens`, `output_tokens`, `model`), hydrates truncated step fields from sibling `transcript_full.jsonl`, and discovers CLI transcripts under `~/.gemini/antigravity-cli/brain` as well as legacy `~/.gemini/jetski/brain`.
+### Antigravity v2.37.0 Compatibility Notes
+1. Verified v2.37.0 Desktop (`agy` CLI v1.4.7) transcript compatibility: `tools/transcript_analyzer.py` parses top-level `PLANNER_RESPONSE` telemetry (`input_tokens`, `cache_read_tokens`, `output_tokens`, `model`), hydrates truncated step fields from sibling `transcript_full.jsonl`, and discovers CLI transcripts under `~/.gemini/antigravity-cli/brain` as well as legacy `~/.gemini/jetski/brain`.
 2. Orchestrator / Executor split: When `Settings > Orchestrator Settings` pairs a Gemini 4 Neon planner with a Hydrogen or Flash executor, subagents configured with `model: inherit` that are invoked during execution turns inherit the active executor model.
 3. Rule budgets and MCP / MCP Apps payloads: Keep global and workspace `AGENTS.md` / `.agents/rules/*.md` files within budget via `tools/antigravity_prefix_linter.py --strict` to avoid per-turn prefix bloat and 429 request-limit errors, and scope MCP and MCP Apps queries tightly because their structured payloads bypass shell and file hooks.
 
